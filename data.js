@@ -35,7 +35,7 @@ const LEVELS = [
   { id:"shitty-sakupen-circles-aakn", name:"Shitty Sakupen Circles", creator:"aakn", diff:"unrated", thumb:"thumbnails/shitty_sakupencircles_harder.png" },
   { id:"bloudeleuste", name:"Bloudeleuste", creator:"MrSpaghetti", diff:"easy", thumb:"https://i.ytimg.com/vi/vgP2RWNg34w/maxresdefault.jpg" },
   { id:"shitty-acheron-nerf", name:"Shitty Acheron nerf", creator:"JOA23", diff:"unrated", thumb:"https://external-preview.redd.it/acheron-76-100-actually-kind-of-fun-for-a-top-1-im-not-v0-Jejj8f-IlAwMzbNBi4igUbWj3b00FtG7Dz47DJ-UKB4.png?width=640&crop=smart&format=pjpg&auto=webp&s=33c0028254718b075fe80d7a56919c7055536358" },
-  { id:"exclamation", name:"EXCLAMATION", creator:"EnciGD", diff:"medium", thumb:"thumbnails/Exclamation.png" },
+  { id:"exclamation", name:"EXCLAMATION", creator:"EnciGD", diff:"medium", thumb:"thumbnails/exclamation.png" },
   { id:"shitty-the-plunge", name:"Shitty The Plunge", creator:"krycha31", diff:"unrated", thumb:"thumbnails/the_plunge.png" },
   { id:"sakupen-egg", name:"Sakupen Egg", creator:"Sivlol", diff:"medium", thumb:"https://i.ytimg.com/vi/Wk_LXZegbrE/maxresdefault.jpg" },
   { id:"hub", name:"Hub", creator:"Jenkins", diff:"medium", thumb:"https://i.ytimg.com/vi/eoyOp-0KeqA/maxresdefault.jpg" },
