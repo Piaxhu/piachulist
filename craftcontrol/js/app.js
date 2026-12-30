@@ -24,9 +24,9 @@ function card(s, detail) {
   const mine = s.host?.id === user.id;
 
   const button = s.status === 'offline' || s.status === 'error'
-    ? `<button class="go" data-act="start" data-id="${esc(s.id)}" ${!s.agentId ? 'disabled' : ''}>Uruchom serwer</button>`
-    : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' && mine ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
-
+  ? `<button class="go" data-act="start" data-id="${esc(s.id)}" ${!s.agentId ? 'disabled' : ''}>Uruchom serwer</button>`
+  : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
+  
   return `<article class="tile">
     <div class="head">
       <h2>${esc(s.name)}</h2>
