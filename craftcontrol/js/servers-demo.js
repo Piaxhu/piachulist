@@ -2,7 +2,11 @@
 const Servers = (() => {
   let cache = [];
 
-  async function list() {
+  function list() {
+    return cache;
+  }
+
+  async function refresh() {
     cache = await Api.servers();
     return cache;
   }
@@ -11,7 +15,7 @@ const Servers = (() => {
     const server = cache.find(s => s.id === id);
 
     if (!server) throw new Error('Nie znaleziono serwera.');
-    if (server.status !== 'offline' && server.status !== 'error') {
+    if (!['offline', 'error'].includes(server.status)) {
       throw new Error('Serwer nie jest wyłączony.');
     }
     if (!server.agentId) {
@@ -19,7 +23,7 @@ const Servers = (() => {
     }
 
     await Api.command(server.agentId, 'start');
-    await list();
+    await refresh();
   }
 
   async function stop(id) {
@@ -34,8 +38,8 @@ const Servers = (() => {
     }
 
     await Api.command(server.agentId, 'stop');
-    await list();
+    await refresh();
   }
 
-  return { list, start, stop };
+  return { list, refresh, start, stop };
 })();
