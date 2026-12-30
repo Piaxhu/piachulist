@@ -1,80 +1,78 @@
-const isDemo = CONFIG.mode === 'demo';
-const api = isDemo ? DemoApi : HttpApi;
 const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const date = v => v ? new Date(v).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : 'brak';
-const LABEL = { offline: 'Wyłączony', starting: 'Uruchamianie', online: 'Działa', stopping: 'Zapisywanie i zatrzymywanie' };
-let last = '', run = 0;
+const LABEL = { offline: 'Wyłączony', starting: 'Uruchamianie', online: 'Działa', stopping: 'Zapisywanie' };
+let user = null, busy = '', last = '';
 
 function showError(msg = '') { $('#error').textContent = msg; $('#error').hidden = !msg; }
 
-function card(s, me, detail) {
-  const mine = s.host?.id === me.id;
+function card(s, detail) {
+  const mine = s.host?.id === user.id;
   const button = s.status === 'offline'
-    ? `<button class="go" data-act="start" data-id="${esc(s.id)}">Uruchom serwer</button>`
-    : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' && mine ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
-  return `<article class="box">
-    <div class="row"><h2>${esc(s.name)}</h2><span class="status ${esc(s.status)}">${LABEL[s.status] || 'Nieznany'}${isDemo ? ' (symulacja)' : ''}</span></div>
-    <dl><dt>Wersja</dt><dd>${esc(s.version)}</dd>
-    <dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
+    ? `<button class="go" data-act="start" data-id="${s.id}">Uruchom serwer</button>`
+    : `<button class="stop" data-act="stop" data-id="${s.id}" ${s.status === 'online' && mine ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
+  return `<article class="tile">
+    <div class="head"><h2>${esc(s.name)}</h2><span class="status ${s.status}">${LABEL[s.status]} (symulacja)</span></div>
+    <dl><dt>Wersja</dt><dd>${esc(s.version)}</dd><dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
     <dt>Ostatni zapis</dt><dd>${date(s.lastSave)}</dd></dl>
-    <div class="row">${button}${detail ? '' : `<a href="#/server/${encodeURIComponent(s.id)}">Szczegóły i kopie</a>`}</div>
+    <div class="actions">${button}${detail ? '' : `<a href="#/server/${s.id}">Szczegóły i kopie</a>`}</div>
   </article>`;
 }
 
-function loginView() {
-  return `<section class="box"><h1>Zaloguj się</h1>` + (isDemo
-    ? `<p>Wybierz profil testowy. To nie jest prawdziwe logowanie i niczego nie chroni.</p>
-       <div class="row" style="justify-content:start">${DemoApi.users.map(u => `<button data-act="demo-login" data-id="${u.id}">${u.name}</button>`).join('')}</div>`
-    : `<form id="login"><label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
-       <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
-       <button class="go">Zaloguj się</button></form>`) + `</section>`;
+function render() {
+  let bar = '<a class="logo" href="#/">CraftControl</a>', html;
+  if (busy) html = `<p class="panel" role="status">${busy}</p>`;
+  else if (!user && Api.hasToken()) html = `<div class="panel"><p>Nie udało się sprawdzić sesji.</p><button data-act="retry">Spróbuj ponownie</button></div>`;
+  else if (!user) html = `<section class="panel login"><h1>Zaloguj się</h1>
+    <form id="login"><label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
+    <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="go">Zaloguj się</button></form></section>`;
+  else {
+    bar += `<nav><a href="#/">Serwery</a></nav><div class="user"><span>${esc(user.name)}</span><button data-act="logout">Wyloguj</button></div>`;
+    const servers = Servers.list(), route = location.hash.slice(2);
+    if (route.startsWith('server/')) {
+      const s = servers.find(x => x.id === route.slice(7));
+      html = s ? card(s, true) + `<section class="panel"><h2>Kopie zapasowe (maks. 3)</h2><ul>${s.backups.map(b => `<li>${date(b.createdAt)}, ${b.sizeMB} MB</li>`).join('')}</ul></section>`
+        : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
+    } else html = `<h1>Twoje serwery</h1><div class="grid">${servers.map(s => card(s)).join('')}</div>`;
+  }
+  $('#demo').hidden = !user;
+  document.body.classList.toggle('guest', !user);
+  if (bar + html !== last) { last = bar + html; $('#bar').innerHTML = bar; $('#view').innerHTML = html; }
 }
 
-async function render() {
-  const current = ++run;
-  try {
-    const me = await api.getSession();
-    const route = location.hash.slice(2);
-    let bar = '<strong>CraftControl</strong>', html;
-    if (!me) html = loginView();
-    else {
-      const servers = await api.listServers();
-      bar += `<a href="#/">Serwery</a><span>${esc(me.name)}</span><button data-act="logout">Wyloguj</button>`;
-      if (route.startsWith('server/')) {
-        const s = servers.find(x => encodeURIComponent(x.id) === route.slice(7));
-        html = s ? card(s, me, true) + `<section class="box"><h2>Kopie zapasowe (maks. 3)</h2>
-          <ul>${s.backups.map(b => `<li>${date(b.createdAt)}, ${esc(b.sizeMB)} MB</li>`).join('') || '<li>Brak kopii</li>'}</ul></section>`
-          : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
-      } else html = '<h1>Serwery</h1>' + (servers.map(s => card(s, me)).join('') || '<p>Brak serwerów.</p>');
-    }
-    if (current !== run) return; // nowsze odświeżenie ma pierwszeństwo
-    // Przerysuj tylko po zmianie, żeby nie kasować formularza i fokusu.
-    if (bar + html !== last) { last = bar + html; $('#bar').innerHTML = bar; $('#view').innerHTML = html; }
-  } catch (e) { showError(e.message); }
+async function run(label, task) {
+  busy = label; showError(); render();
+  try { await task(); } catch (e) { showError(e.message); }
+  busy = ''; render();
 }
+const restore = () => run('Sprawdzanie sesji…', async () => { user = await Api.me(); });
 
-async function act(fn) {
-  showError();
-  try { await fn(); } catch (e) { showError(e.message); }
-  render();
-}
-
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  run('Logowanie…', async () => { user = await Api.login(f.get('username'), f.get('password')); location.hash = '#/'; });
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
-  const { act: name, id } = b.dataset;
-  b.disabled = true; last = '';
-  act({ start: () => api.startServer(id), stop: () => api.stopServer(id),
-        logout: () => api.logout(), 'demo-login': () => api.login({ userId: id }) }[name]);
-});
-document.addEventListener('submit', e => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(e.target));
-  act(() => api.login(data));
+  const { act, id } = b.dataset;
+  if (act === 'retry') return restore();
+  if (act === 'logout') return run('Wylogowywanie…', async () => {
+    try { await Api.logout(); }
+    catch (err) {
+      if (err.status !== 401) throw new Error('Wylogowano w tej karcie, ale serwer mógł nie zakończyć sesji. ' + err.message);
+    } finally { user = null; }
+  });
+  showError();
+  try { Servers[act](id, user); } catch (err) { showError(err.message); }
+  render();
 });
 addEventListener('hashchange', () => { showError(); render(); });
-addEventListener('storage', render);
-$('#demo').hidden = !isDemo;
-setInterval(render, CONFIG.refreshMs[CONFIG.mode]);
-render();
+setInterval(() => { if (!busy) render(); }, 1000);
+// Co minutę sprawdź, czy sesja nadal jest ważna.
+setInterval(async () => {
+  if (!user || busy) return;
+  try { await Api.me(); } catch (e) { if (e.status === 401) { user = null; showError(e.message); render(); } }
+}, 60000);
+Api.hasToken() ? restore() : render();

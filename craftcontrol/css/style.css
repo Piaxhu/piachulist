@@ -1,23 +1,28 @@
-:root{--bg:#e9ede6;--panel:#fff;--text:#1d2620;--muted:#5d6a60;--line:#c5cec2;--grass:#3f7a33;--gold:#96690a;--red:#a83a2c}
-@media(prefers-color-scheme:dark){:root{--bg:#1c211e;--panel:#272e29;--text:#e8ede6;--muted:#a3b0a5;--line:#424d44;--grass:#5a9e47;--gold:#dcab45;--red:#d9685a;color-scheme:dark}}
+:root{--bg:#eef1f6;--panel:#fff;--text:#1b2030;--muted:#5c647a;--line:#cfd5e3;--green:#2f7d32;--red:#b83a32;--gold:#8f6200;--blue:#2d66c3}
+@media(prefers-color-scheme:dark){:root{--bg:#14161f;--panel:#1f2230;--text:#eef0f7;--muted:#a4abc0;--line:#353a4e;--green:#58b45d;--red:#e4695f;--gold:#e6b443;--blue:#6a9df0;color-scheme:dark}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-a{color:inherit}
-#bar{display:flex;gap:16px;align-items:center;padding:12px 20px;background:var(--panel);border-bottom:4px solid var(--grass)}
-#bar strong{font-size:1.25rem;margin-right:auto}
-#demo,#error{padding:8px 20px;text-align:center;border-bottom:1px solid var(--line)}
-#demo{color:var(--gold)}#error{color:var(--red)}
-main{max-width:820px;margin:auto;padding:24px 16px}
-.box{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:18px;margin-bottom:14px}
-.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
-h1,h2{margin:0 0 8px;line-height:1.2}h2{font-size:1.2rem}
-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:12px 0}dt{color:var(--muted)}dd{margin:0}
-.status{font-weight:700;color:var(--muted)}.status::before{content:"■ "}
-.online{color:var(--grass)}.starting,.stopping{color:var(--gold)}
-button,input{font:inherit;padding:8px 16px;border-radius:3px;border:2px solid var(--line);background:var(--panel);color:var(--text)}
-button{cursor:pointer;font-weight:600}
-button.go{background:var(--grass);border-color:var(--grass);color:#fff}
-button.stop{background:var(--red);border-color:var(--red);color:#fff}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Nunito,"Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+a{color:var(--blue)}
+#bar{display:flex;flex-direction:column;gap:20px;padding:20px;background:var(--panel);border-right:1px solid var(--line)}
+.logo{font-size:1.5rem;font-weight:900;text-decoration:none;color:var(--text);border-bottom:5px solid var(--green)}
+nav a{display:block;padding:10px 12px;border-radius:10px;background:var(--bg);color:var(--text);font-weight:700;text-decoration:none}
+.user{margin-top:auto;display:grid;gap:8px;overflow-wrap:anywhere;font-weight:700}
+#content{min-width:0}
+main{max-width:900px;margin:auto;padding:28px 18px}
+#demo,#error{padding:8px 18px;text-align:center;font-weight:700}#demo{color:var(--gold)}#error{color:var(--red)}
+h1{font-size:2.2rem;font-weight:900;margin:0 0 20px}h2{margin:0;font-size:1.35rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.tile,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+.grid .tile{margin:0}.tile{border-top:8px solid var(--green)}.tile:nth-child(even){border-top-color:var(--blue)}
+.login{max-width:380px;margin:8vh auto}
+.head,.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}dt{color:var(--muted)}dd{margin:0}
+.status{font-weight:800;color:var(--muted)}.online{color:var(--green)}.starting,.stopping{color:var(--gold)}
+button,input{font:inherit;padding:10px 16px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--text)}
+button{cursor:pointer;font-weight:800}
+.go{background:#2f7d32;border-color:#2f7d32;color:#fff}.stop{background:#b83a32;border-color:#b83a32;color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
-label{display:block;margin-bottom:12px}label input{display:block;width:100%}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+label{display:block;margin-bottom:14px}label input{display:block;width:100%}.login button{width:100%}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+body.guest{grid-template-columns:1fr;grid-template-rows:auto 1fr}.guest #bar{border:0;align-items:center}
+@media(max-width:700px){body{grid-template-columns:1fr;align-content:start}#bar{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;padding:12px}.user{margin:0 0 0 auto;display:flex;align-items:center}}

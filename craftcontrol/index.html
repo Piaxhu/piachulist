@@ -8,12 +8,14 @@
 </head>
 <body>
 <header id="bar"></header>
-<div id="demo" hidden>Tryb demonstracyjny: dane są przykładowe, żaden serwer nie jest uruchamiany.</div>
-<div id="error" role="alert" hidden></div>
-<main id="view"></main>
+<div id="content">
+  <div id="demo" hidden>Logowanie jest prawdziwe. Serwery to na razie symulacja: nic nie jest uruchamiane.</div>
+  <div id="error" role="alert" hidden></div>
+  <main id="view"><p>Ładowanie…</p></main>
+</div>
 <script src="js/config.js"></script>
-<script src="js/api-demo.js"></script>
-<script src="js/api-http.js"></script>
+<script src="js/api.js"></script>
+<script src="js/servers-demo.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
