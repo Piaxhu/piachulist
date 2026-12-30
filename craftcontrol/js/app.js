@@ -1,78 +1,190 @@
-const $ = s => document.querySelector(s);
-const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const date = v => v ? new Date(v).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : 'brak';
-const LABEL = { offline: 'Wyłączony', starting: 'Uruchamianie', online: 'Działa', stopping: 'Zapisywanie' };
-let user = null, busy = '', last = '';
 
-function showError(msg = '') { $('#error').textContent = msg; $('#error').hidden = !msg; }
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const date = v => v ? new Date(v).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : 'brak';
+
+const LABEL = {
+  offline: 'Wyłączony',
+  starting: 'Uruchamianie',
+  online: 'Działa',
+  stopping: 'Zapisywanie',
+  error: 'Błąd'
+};
+
+let user = null;
+let busy = '';
+let last = '';
+
+function showError(msg = '') {
+  $('#error').textContent = msg;
+  $('#error').hidden = !msg;
+}
 
 function card(s, detail) {
   const mine = s.host?.id === user.id;
-  const button = s.status === 'offline'
-    ? `<button class="go" data-act="start" data-id="${s.id}">Uruchom serwer</button>`
-    : `<button class="stop" data-act="stop" data-id="${s.id}" ${s.status === 'online' && mine ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
+
+  const button = s.status === 'offline' || s.status === 'error'
+    ? `<button class="go" data-act="start" data-id="${esc(s.id)}" ${!s.agentId ? 'disabled' : ''}>Uruchom serwer</button>`
+    : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' && mine ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
+
   return `<article class="tile">
-    <div class="head"><h2>${esc(s.name)}</h2><span class="status ${s.status}">${LABEL[s.status]} (symulacja)</span></div>
-    <dl><dt>Wersja</dt><dd>${esc(s.version)}</dd><dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
-    <dt>Ostatni zapis</dt><dd>${date(s.lastSave)}</dd></dl>
-    <div class="actions">${button}${detail ? '' : `<a href="#/server/${s.id}">Szczegóły i kopie</a>`}</div>
+    <div class="head">
+      <h2>${esc(s.name)}</h2>
+      <span class="status ${esc(s.status)}">${LABEL[s.status] || 'Nieznany stan'}</span>
+    </div>
+    <dl>
+      <dt>Wersja</dt><dd>${esc(s.version)}</dd>
+      <dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
+      <dt>Ostatni zapis</dt><dd>${date(s.lastSave)}</dd>
+    </dl>
+    <div class="actions">
+      ${button}
+      ${detail ? '' : `<a href="#/server/${encodeURIComponent(s.id)}">Szczegóły i kopie</a>`}
+    </div>
   </article>`;
 }
 
 function render() {
-  let bar = '<a class="logo" href="#/">CraftControl</a>', html;
-  if (busy) html = `<p class="panel" role="status">${busy}</p>`;
-  else if (!user && Api.hasToken()) html = `<div class="panel"><p>Nie udało się sprawdzić sesji.</p><button data-act="retry">Spróbuj ponownie</button></div>`;
-  else if (!user) html = `<section class="panel login"><h1>Zaloguj się</h1>
-    <form id="login"><label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
-    <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="go">Zaloguj się</button></form></section>`;
-  else {
-    bar += `<nav><a href="#/">Serwery</a></nav><div class="user"><span>${esc(user.name)}</span><button data-act="logout">Wyloguj</button></div>`;
-    const servers = Servers.list(), route = location.hash.slice(2);
+  let bar = '<a class="logo" href="#/">CraftControl</a>';
+  let html;
+
+  if (busy) {
+    html = `<p class="panel" role="status">${esc(busy)}</p>`;
+  } else if (!user && Api.hasToken()) {
+    html = `<div class="panel"><p>Nie udało się sprawdzić sesji.</p><button data-act="retry">Spróbuj ponownie</button></div>`;
+  } else if (!user) {
+    html = `<section class="panel login"><h1>Zaloguj się</h1>
+      <form id="login">
+        <label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
+        <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="go">Zaloguj się</button>
+      </form>
+    </section>`;
+  } else {
+    bar += `<nav><a href="#/">Serwery</a></nav>
+      <div class="user"><span>${esc(user.name)}</span><button data-act="logout">Wyloguj</button></div>`;
+
+    const servers = Servers.list();
+    const route = location.hash.slice(2);
+
     if (route.startsWith('server/')) {
-      const s = servers.find(x => x.id === route.slice(7));
-      html = s ? card(s, true) + `<section class="panel"><h2>Kopie zapasowe (maks. 3)</h2><ul>${s.backups.map(b => `<li>${date(b.createdAt)}, ${b.sizeMB} MB</li>`).join('')}</ul></section>`
+      const id = decodeURIComponent(route.slice(7));
+      const s = servers.find(x => x.id === id);
+
+      html = s
+        ? card(s, true) + `<section class="panel">
+            <h2>Kopie zapasowe (maks. 3)</h2>
+            <ul>${(s.backups || []).map(b => `<li>${date(b.createdAt)}, ${b.sizeMB} MB</li>`).join('')}</ul>
+          </section>`
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
-    } else html = `<h1>Twoje serwery</h1><div class="grid">${servers.map(s => card(s)).join('')}</div>`;
+    } else {
+      html = `<h1>Twoje serwery</h1>
+        <div class="grid">${servers.map(s => card(s)).join('')}</div>`;
+    }
   }
-  $('#demo').hidden = !user;
+
+  $('#demo').hidden = true;
   document.body.classList.toggle('guest', !user);
-  if (bar + html !== last) { last = bar + html; $('#bar').innerHTML = bar; $('#view').innerHTML = html; }
+
+  if (bar + html !== last) {
+    last = bar + html;
+    $('#bar').innerHTML = bar;
+    $('#view').innerHTML = html;
+  }
 }
 
 async function run(label, task) {
-  busy = label; showError(); render();
-  try { await task(); } catch (e) { showError(e.message); }
-  busy = ''; render();
+  busy = label;
+  showError();
+  render();
+
+  try {
+    await task();
+  } catch (e) {
+    showError(e.message);
+  }
+
+  busy = '';
+  last = '';
+  render();
 }
-const restore = () => run('Sprawdzanie sesji…', async () => { user = await Api.me(); });
+
+const restore = () => run('Sprawdzanie sesji…', async () => {
+  user = await Api.me();
+  await Servers.refresh();
+});
 
 document.addEventListener('submit', e => {
+  if (e.target.id !== 'login') return;
+
   e.preventDefault();
   const f = new FormData(e.target);
-  run('Logowanie…', async () => { user = await Api.login(f.get('username'), f.get('password')); location.hash = '#/'; });
+
+  run('Logowanie…', async () => {
+    user = await Api.login(f.get('username'), f.get('password'));
+    await Servers.refresh();
+    location.hash = '#/';
+  });
 });
+
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
+
   const { act, id } = b.dataset;
+
   if (act === 'retry') return restore();
-  if (act === 'logout') return run('Wylogowywanie…', async () => {
-    try { await Api.logout(); }
-    catch (err) {
-      if (err.status !== 401) throw new Error('Wylogowano w tej karcie, ale serwer mógł nie zakończyć sesji. ' + err.message);
-    } finally { user = null; }
-  });
+
+  if (act === 'logout') {
+    return run('Wylogowywanie…', async () => {
+      try {
+        await Api.logout();
+      } finally {
+        user = null;
+        Servers.refresh().catch(() => {});
+      }
+    });
+  }
+
+  if (act === 'start' || act === 'stop') {
+    return run(act === 'start' ? 'Wysyłanie polecenia uruchomienia…' : 'Wysyłanie polecenia zatrzymania…', async () => {
+      await Servers[act](id);
+      await Servers.refresh();
+    });
+  }
+});
+
+addEventListener('hashchange', () => {
   showError();
-  try { Servers[act](id, user); } catch (err) { showError(err.message); }
+  last = '';
   render();
 });
-addEventListener('hashchange', () => { showError(); render(); });
-setInterval(() => { if (!busy) render(); }, 1000);
-// Co minutę sprawdź, czy sesja nadal jest ważna.
+
 setInterval(async () => {
   if (!user || busy) return;
-  try { await Api.me(); } catch (e) { if (e.status === 401) { user = null; showError(e.message); render(); } }
+
+  try {
+    await Servers.refresh();
+    last = '';
+    render();
+  } catch (e) {
+    showError(e.message);
+  }
+}, 5000);
+
+setInterval(async () => {
+  if (!user || busy) return;
+
+  try {
+    await Api.me();
+  } catch (e) {
+    if (e.status === 401) {
+      user = null;
+      showError(e.message);
+      last = '';
+      render();
+    }
+  }
 }, 60000);
+
 Api.hasToken() ? restore() : render();
