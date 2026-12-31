@@ -21,13 +21,15 @@ function showError(msg = '') {
 }
 
 function card(s, detail) {
-  const mine = s.host?.id === user.id;
+  const version = Number.isSafeInteger(s.latestWorldVersion) ? `#${s.latestWorldVersion}` : "Nowy świat";
 
   const button = s.status === 'offline' || s.status === 'error'
   ? ((s.availableAgents || []).length ? s.availableAgents.map(a => `<button class="go" data-act="start" data-id="${esc(s.id)}" data-agent="${esc(a.id)}">Uruchom na ${esc(a.name)}</button>`).join(' ') : '<button class="go" disabled>Brak dostępnego agenta</button>')
   : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
   
-  return `<article class="tile">
+  return `<article class="tile ${detail ? 'tile-detail' : ''}">
+    <div class="world-art" aria-hidden="true"><span class="sun"></span><span class="hill h1"></span><span class="hill h2"></span><span class="block-tree"></span><span class="world-tag">JAVA EDITION</span></div>
+    <div class="tile-body">
     <div class="head">
       <h2>${esc(s.name)}</h2>
       <span class="status ${esc(s.status)}">${LABEL[s.status] || 'Nieznany stan'}</span>
@@ -35,18 +37,20 @@ function card(s, detail) {
     <dl>
       <dt>Wersja</dt><dd>${esc(s.version)}</dd>
       <dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
+      <dt>Świat</dt><dd>${esc(version)}</dd>
       <dt>Ostatni zapis</dt><dd>${date(s.lastSave)}</dd>
-      ${detail ? `<dt>ID serwera</dt><dd>${esc(s.id)}</dd>` : ''}
+      ${detail ? `<dt>ID serwera</dt><dd><code class="server-id">${esc(s.id)}</code></dd>` : ''}
     </dl>
     <div class="actions">
       ${button}
       ${detail ? '' : `<a href="#/server/${encodeURIComponent(s.id)}">Szczegóły i kopie</a>`}
     </div>
+    </div>
   </article>`;
 }
 
 function render() {
-  let bar = '<a class="logo" href="#/">CraftControl</a>';
+  let bar = '<a class="logo" href="#/"><span class="logo-block" aria-hidden="true"></span><span>Craft<span class="logo-accent">Control</span><small>WORLD MANAGER</small></span></a>';
   let html;
 
   if (busy) {
@@ -54,7 +58,7 @@ function render() {
   } else if (!user && Api.hasToken()) {
     html = `<div class="panel"><p>Nie udało się sprawdzić sesji.</p><button data-act="retry">Spróbuj ponownie</button></div>`;
   } else if (!user) {
-    html = `<section class="panel login"><h1>Zaloguj się</h1>
+    html = `<section class="panel login"><span class="eyebrow">TWÓJ ŚWIAT, TWÓJ SERWER</span><h1>Zaloguj się</h1><p class="muted">Zarządzaj światami Minecraft z jednego miejsca.</p>
       <form id="login">
         <label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
         <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
@@ -62,7 +66,7 @@ function render() {
       </form>
     </section>`;
   } else {
-    bar += `<nav><a href="#/">Serwery</a></nav>
+    bar += `<nav><a href="#/">Moje światy</a><button data-act="help" class="nav-button">Jak to działa?</button></nav>
       <div class="user"><span>${esc(user.name)}</span><button data-act="logout">Wyloguj</button></div>`;
 
     const servers = Servers.list();
@@ -73,7 +77,7 @@ function render() {
       const s = servers.find(x => x.id === id);
 
       html = s
-        ? card(s, true) + `<section class="panel">
+        ? `<a class="back" href="#/">‹ Wszystkie światy</a>` + card(s, true) + (s.latestWorldVersion === null ? `<section class="panel setup"><h2>Przygotuj komputer hostujący</h2><p>Skopiuj ID serwera, przygotuj osobny folder z właściwą wersją Minecraft i dopisz ID do lokalnej konfiguracji agenta. Nie kopiuj dotychczasowego świata.</p><code class="server-id">${esc(s.id)}</code><p><button data-act="help">Instrukcja konfiguracji</button></p></section>` : '') + `<section class="panel">
             <h2>Kopie zapasowe (maks. 3)</h2>
             <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
             <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
@@ -84,9 +88,10 @@ function render() {
           </section>` : '')
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
-      html = `<h1>Twoje serwery</h1>
-        <p><button data-act="create-server" class="go">Dodaj serwer</button></p>
-        <div class="grid">${servers.map(s => card(s)).join('')}</div>`;
+      html = `<section class="hero"><div class="hero-content"><span class="eyebrow">CRAFTCONTROL / JAVA EDITION</span><h1>Twoje światy.<br>Twoje zasady.</h1><p>Uruchamiaj Minecraft na wybranym komputerze. Światy zapisują się w chmurze po zatrzymaniu.</p><button data-act="create-server" class="go">+ Dodaj serwer</button></div><div class="hero-land" aria-hidden="true"><span class="sun"></span><span class="hill h1"></span><span class="hill h2"></span><span class="block-tree"></span></div></section>
+        <div class="section-head"><div><span class="eyebrow">TWOJA BIBLIOTEKA</span><h2>Moje serwery</h2></div><span class="muted">${servers.length} świat(y) · ${servers.filter(s => s.status === 'online').length} online</span></div>
+        <div class="grid">${servers.map(s => card(s)).join('') || '<section class="panel">Nie masz jeszcze serwerów. Dodaj pierwszy świat.</section>'}</div>
+        <section class="panel tip"><h2>Gotowy do gry?</h2><p>Włącz agenta na wybranym komputerze, a następnie uruchom świat. Po grze zatrzymaj serwer i poczekaj na zapis, zanim wyłączysz agenta.</p><button data-act="help">Instrukcja konfiguracji</button></section>`;
     }
   }
 
@@ -122,6 +127,20 @@ const restore = () => run('Sprawdzanie sesji…', async () => {
 });
 
 document.addEventListener('submit', e => {
+  if (e.target.id === 'create-form') {
+    e.preventDefault();
+    if (busy || !user) return;
+    const f = new FormData(e.target);
+    const name = String(f.get('name') || '').trim(), version = String(f.get('version') || '').trim(), source = String(f.get('source') || '') || null;
+    if (!name || !version || name.length > 64 || version.length > 64) { $('#create-error').textContent = 'Wpisz nazwę i wersję (1–64 znaki).'; return; }
+    if (source && !Servers.list().some(s => s.canRestore && s.id === source)) { $('#create-error').textContent = 'Nie można udostępnić na podstawie tego serwera.'; return; }
+    $('#create-dialog').close();
+    return run('Tworzenie serwera…', async () => {
+      const result = await Api.createServer(name, version, source);
+      await Servers.refresh();
+      location.hash = '#/server/' + encodeURIComponent(result.server.id);
+    });
+  }
   if (e.target.id !== 'login') return;
 
   e.preventDefault();
@@ -141,27 +160,14 @@ document.addEventListener('click', e => {
   const { act, id } = b.dataset;
 
   if (act === 'retry') return restore();
+  if (act === 'help') { $('#help-dialog').showModal(); return; }
   if (act === 'create-server') {
     if (busy || !user) return;
-    const name = prompt('Nazwa nowego serwera (maks. 64 znaki):');
-    if (!name || !name.trim()) return;
-    const version = prompt('Wersja Minecraft Java Edition (musi odpowiadać lokalnemu serwer.jar):');
-    if (!version || !version.trim()) return;
-    const owned = Servers.list().filter(s => s.canRestore);
-    let source = null;
-    if (owned.length && confirm('Czy udostępnić nowy serwer współwłaścicielom jednego z istniejących serwerów?')) {
-      const choice = prompt('Wybierz numer serwera:\n' + owned.map((s,i) => `${i+1}. ${s.name}`).join('\n'));
-      if (choice === null) return;
-      const i = Number(choice)-1;
-      if (!Number.isSafeInteger(i) || i<0 || i>=owned.length) return showError('Nieprawidłowy wybór.');
-      source = owned[i].id;
-    }
-    if (name.trim().length>64 || version.trim().length>64) return showError('Nazwa i wersja: maksymalnie 64 znaki.');
-    return run('Tworzenie serwera…', async () => {
-      const result = await Api.createServer(name.trim(), version.trim(), source);
-      await Servers.refresh();
-      location.hash = '#/server/' + encodeURIComponent(result.server.id);
-    });
+    const form = $('#create-form');
+    form.reset();
+    $('#share-source').innerHTML = '<option value="">Tylko ja</option>' + Servers.list().filter(s => s.canRestore).map(s => `<option value="${esc(s.id)}">Współwłaściciele: ${esc(s.name)}</option>`).join('');
+    $('#create-dialog').showModal();
+    return;
   }
 
   if (act === 'logout') {
@@ -242,7 +248,6 @@ setInterval(async () => {
 
   try {
     await Servers.refresh();
-    last = '';
     render();
   } catch (e) {
     showError(e.message);
