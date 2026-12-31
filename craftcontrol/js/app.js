@@ -15,13 +15,15 @@ const LABEL = {
   online: 'Działa',
   stopping: 'Zapisywanie',
   error: 'Błąd',
-  archived: 'Zarchiwizowany'
+  archived: 'Zarchiwizowany',
+  deleting: 'Usuwanie w toku'
 };
 
 let user = null;
 let busy = '';
 let last = '';
 let manageTarget = null;
+let deleteTarget = null;
 
 function showError(msg = '') {
   $('#error').textContent = msg;
@@ -84,22 +86,22 @@ function render() {
       const id = decodeURIComponent(route.slice(7));
       const s = servers.find(x => x.id === id);
 
-      html = s?.status === 'archived'
-        ? `<a class="back" href="#/">‹ Wszystkie światy</a><section class="panel"><h2>${esc(s.name)}</h2><p>Serwer zarchiwizowany. Świat i jego kopie pozostają zachowane.</p>${s.canManage ? `<button data-act="unarchive" data-id="${esc(s.id)}" class="go">Przywróć serwer</button>` : ''}</section>`
+      html = ['archived','deleting'].includes(s?.status)
+        ? `<a class="back" href="#/">‹ Wszystkie światy</a><section class="panel"><h2>${esc(s.name)}</h2><p> ${s.status==='deleting'?'Usuwanie rozpoczęte. Nie można już przywrócić serwera.':'Serwer zarchiwizowany. Świat i jego kopie pozostają zachowane.'}</p>${s.canManage && s.status==='archived' ? `<button data-act="unarchive" data-id="${esc(s.id)}" class="go">Przywróć serwer</button>` : ''} ${s.canDelete ? `<button data-act="delete-server" data-id="${esc(s.id)}" class="stop">${s.status==='deleting'?'Dokończ usuwanie':'Usuń trwale'}</button>` : ''}</section>`
         : s
         ? `<a class="back" href="#/">‹ Wszystkie światy</a>` + card(s, true) + (s.latestWorldVersion === null ? `<section class="panel setup"><h2>Przygotuj komputer hostujący</h2><p>Skopiuj ID serwera, przygotuj osobny folder z właściwą wersją Minecraft i dopisz ID do lokalnej konfiguracji agenta. Nie kopiuj dotychczasowego świata.</p><code class="server-id">${esc(s.id)}</code><p><button data-act="help">Instrukcja konfiguracji</button></p></section>` : '') + `<section class="panel">
-            <h2>Kopie zapasowe (maks. 3)</h2>
+            <h2>Kopie zapasowe (3 ostatnie)</h2>${Number.isFinite(s.totalBackupBytes) ? `<p>Wszystkie zatwierdzone kopie: ${esc(s.totalBackupCount)} · ${esc((s.totalBackupBytes/1000000).toFixed(2))} MB</p>` : ''}
             <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
             <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
           </section>` + (s.canRestore ? `<section class="panel">
             <h2>Import świata Minecraft</h2>
             <p>Wybierz ZIP z jednym światem Java Edition (level.dat w folderze świata lub w głównym katalogu archiwum). Maks. 32 MiB. Import utworzy nową wersję, nie usunie poprzednich kopii.</p>
             <button data-act="import-world" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Wybierz ZIP i importuj</button>
-          </section>` : '') + (s.canManage ? `<section class="panel"><h2>Ustawienia serwera</h2><p>Zmiana nazwy nie zmienia ID ani katalogu świata.</p><div class="actions"><button data-act="rename" data-id="${esc(s.id)}">Zmień nazwę</button>${s.id !== 'survival-main' ? `<button data-act="archive" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Usuń z listy (archiwizuj)</button>` : ''}</div></section>` : '')
+          </section>` : '') + (s.canManage ? `<section class="panel"><h2>Ustawienia serwera</h2><p>Zmiana nazwy nie zmienia ID ani katalogu świata.</p><div class="actions"><button data-act="rename" data-id="${esc(s.id)}">Zmień nazwę</button>${(s.id !== 'survival-main' || s.canArchiveLegacy) ? `<button data-act="archive" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Usuń z listy (archiwizuj)</button>` : ''}</div></section>` : '')
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
-      const active = servers.filter(s => s.status !== 'archived');
-      const archived = servers.filter(s => s.status === 'archived');
+      const active = servers.filter(s => !['archived','deleting'].includes(s.status));
+      const archived = servers.filter(s => ['archived','deleting'].includes(s.status));
       html = `<section class="hero"><div class="hero-content"><span class="eyebrow">CRAFTCONTROL / JAVA EDITION</span><h1>Twoje światy.<br>Twoje zasady.</h1><p>Uruchamiaj Minecraft na wybranym komputerze. Światy zapisują się w chmurze po zatrzymaniu.</p><button data-act="create-server" class="go">+ Dodaj serwer</button></div><div class="hero-land" aria-hidden="true"><span class="sun"></span><span class="hill h1"></span><span class="hill h2"></span><span class="block-tree"></span></div></section>
         <div class="section-head"><div><span class="eyebrow">TWOJA BIBLIOTEKA</span><h2>Moje serwery</h2></div><span class="muted">${active.length} świat(y) · ${active.filter(s => s.status === 'online').length} online</span></div>
         <div class="grid">${active.map(s => card(s)).join('') || '<section class="panel">Nie masz jeszcze serwerów. Dodaj pierwszy świat.</section>'}</div>
@@ -139,7 +141,26 @@ const restore = () => run('Sprawdzanie sesji…', async () => {
   await Servers.refresh();
 });
 
+function localCommand(id,windows){
+  if(!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id))throw Error('Nieprawidłowe ID');
+  return windows ? `python "$HOME\\CraftControl\\Agent\\craftcontrol-maintenance.py" detach ${id}` : `python3 "$HOME/CraftControl/Agent/craftcontrol-maintenance.py" detach ${id}`;
+}
+function showLocalCommands(id){
+  $('#delete-mac').value=localCommand(id,false);$('#delete-win').value=localCommand(id,true);
+}
 document.addEventListener('submit', e => {
+  if(e.target.id==='delete-form'){
+    e.preventDefault();if(busy||!user||!deleteTarget)return;
+    const t=deleteTarget;const f=new FormData(e.target);const name=String(f.get('confirmName')||'');const id=String(f.get('confirmId')||'');
+    if(name!==t.name||id!==t.id){$('#delete-result').textContent='Wpisz dokładną nazwę i ID.';return;}
+    const s=Servers.list().find(x=>x.id===t.id);if(!s||!s.canDelete||s.name!==t.name){$('#delete-result').textContent='Stan serwera zmienił się. Odśwież panel.';return;}
+    $('#delete-submit').disabled=true;
+    return run('Usuwanie serwera…',async()=>{
+      try{const res=await Api.deleteServer(id,name,name,id);if(res.status==='deleted'){deleteTarget=null;$('#delete-result').textContent='Usunięto dane w chmurze. Teraz wykonaj instrukcję lokalną na obu komputerach.';$('#delete-submit').hidden=true;location.hash='#/';}else if(res.status==='pending'){$('#delete-result').textContent='Część kopii usunięto. Kliknij ponownie, aby dokończyć.';}else{throw Error('Niepotwierdzony wynik usuwania');}await Servers.refresh();}
+      catch(err){$('#delete-result').textContent='Nie potwierdzono zakończenia. Odśwież listę i sprawdź stan. '+err.message;throw err;}
+      finally{$('#delete-submit').disabled=false;}
+    });
+  }
   if (e.target.id === 'manage-form') {
     e.preventDefault();
     if (busy || !user || !manageTarget) return;
@@ -156,11 +177,13 @@ document.addEventListener('submit', e => {
     if (busy || !user) return;
     const f = new FormData(e.target);
     const name = String(f.get('name') || '').trim(), version = String(f.get('version') || '').trim(), source = String(f.get('source') || '') || null;
+    const invite=String(f.get('invite')||'').trim()||null;
+    if(invite && (source || !Api.features().directInvite || invite.length>64)){ $('#create-error').textContent='Wybierz tylko jedno źródło dostępu lub podaj nazwę konta.';return; }
     if (!name || !version || name.length > 64 || version.length > 64) { $('#create-error').textContent = 'Wpisz nazwę i wersję (1–64 znaki).'; return; }
     if (source && !Servers.list().some(s => s.canRestore && s.id === source)) { $('#create-error').textContent = 'Nie można udostępnić na podstawie tego serwera.'; return; }
     $('#create-dialog').close();
     return run('Tworzenie serwera…', async () => {
-      const result = await Api.createServer(name, version, source);
+      const result = await Api.createServer(name, version, source, invite);
       await Servers.refresh();
       location.hash = '#/server/' + encodeURIComponent(result.server.id);
     });
@@ -184,10 +207,19 @@ document.addEventListener('click', e => {
   const { act, id } = b.dataset;
 
   if (act === 'retry') return restore();
+  if (act==='delete-server') {
+    if(busy||!user)return;const s=Servers.list().find(x=>x.id===id);
+    if(!s||!s.canDelete||!['archived','deleting'].includes(s.status))return;
+    deleteTarget={id:s.id,name:s.name};$('#delete-form').reset();$('#delete-server-name').textContent=s.name;$('#delete-server-id').textContent=s.id;$('#delete-result').textContent='';$('#delete-submit').hidden=false;$('#delete-submit').disabled=false;showLocalCommands(s.id);$('#delete-dialog').showModal();return;
+  }
+  if (act==='copy-local-command') {
+    const field=b.dataset.platform==='win'?$('#delete-win'):$('#delete-mac');
+    field.focus();field.select();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(field.value).catch(()=>{});return;
+  }
   if (['rename','archive','unarchive'].includes(act)) {
     if (busy || !user) return;
     const s=Servers.list().find(x=>x.id===id);
-    if (!s || !s.canManage || (act==='archive'&&(s.id==='survival-main'||s.status!=='offline')) || (act==='unarchive'&&s.status!=='archived')) return;
+    if (!s || !s.canManage || (act==='archive'&&((s.id==='survival-main'&&!s.canArchiveLegacy)||s.status!=='offline')) || (act==='unarchive'&&s.status!=='archived')) return;
     manageTarget={id:s.id,expectedName:s.name,action:act};
     const nameField=$('#manage-form input[name="name"]');
     nameField.value=act==='rename'?s.name:'';nameField.required=act==='rename';nameField.disabled=act!=='rename';$('#manage-name-label').hidden=act!=='rename';
@@ -200,6 +232,8 @@ document.addEventListener('click', e => {
     if (busy || !user) return;
     const form = $('#create-form');
     form.reset();
+    $('#invite-label').hidden = !Api.features().directInvite;
+    $('#invite-name').disabled = !Api.features().directInvite;
     $('#create-error').textContent = '';
     $('#share-source').innerHTML = '<option value="">Tylko ja</option>' + Servers.list().filter(s => s.canRestore && s.status !== 'archived').map(s => `<option value="${esc(s.id)}">${s.canManage ? 'Wszyscy członkowie' : 'Współwłaściciele'}: ${esc(s.name)}</option>`).join('');
     $('#create-dialog').showModal();

@@ -1,6 +1,7 @@
 
 const Api = (() => {
   const KEY = 'craftcontrol-token';
+  let features = {};
 
   const clear = () => sessionStorage.removeItem(KEY);
 
@@ -61,12 +62,16 @@ const Api = (() => {
 
     me: async () => toUser(await call('/api/me')),
 
+    features: () => features,
     servers: async () => {
       const data = await call('/api/servers');
+      features = data.features || {};
       return data.servers || [];
     },
 
-    createServer: (name, minecraftVersion, shareFromServerId) => call('/api/servers', 'POST', {name, minecraftVersion, shareFromServerId}),
+    createServer: (name, minecraftVersion, shareFromServerId, shareWithUsername) => call('/api/servers', 'POST', {name, minecraftVersion, shareFromServerId, shareWithUsername}),
+
+    deleteServer: (serverId, expectedName, confirmName, confirmId) => call('/api/servers/delete', 'POST', {serverId, expectedName, confirmName, confirmId}, 120000),
 
     manageServer: (serverId, action, expectedName, name) => call('/api/servers/manage', 'POST', {serverId, action, expectedName, name}),
 

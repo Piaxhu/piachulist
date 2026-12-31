@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CraftControl</title>
 <link rel="icon" type="image/x-icon" href="craftcontrol.png">
-<link rel="stylesheet" href="css/style.css?v=theme-v1">
+<link rel="stylesheet" href="css/style.css?v=delete-v12">
 <script src="js/theme.js?v=theme-v1"></script>
 </head>
 <body>
@@ -22,12 +22,13 @@
   <div id="error" role="alert" hidden></div>
   <main id="view"><p>Ładowanie…</p></main>
 </div>
-<dialog id="create-dialog" class="modal"><div class="modal-head"><h2>Nowy świat</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p class="muted">Utwórz wpis serwera, potem skonfiguruj go na komputerze hostującym.</p><form id="create-form"><label>Nazwa świata<input name="name" required maxlength="64" placeholder="np. Survival 2"></label><label>Wersja Minecraft Java Edition<input name="version" required maxlength="64" placeholder="np. 26.4 Fabric"></label><label>Kto ma dostęp?<select name="source" id="share-source"></select></label><p id="create-error" role="alert"></p><button class="go" type="submit">Utwórz serwer</button></form></dialog>
+<dialog id="create-dialog" class="modal"><div class="modal-head"><h2>Nowy świat</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p class="muted">Utwórz wpis serwera, potem skonfiguruj go na komputerze hostującym.</p><form id="create-form"><label>Nazwa świata<input name="name" required maxlength="64" placeholder="np. Survival 2"></label><label>Wersja Minecraft Java Edition<input name="version" required maxlength="64" placeholder="np. 26.4 Fabric"></label><label>Kto ma dostęp?<select name="source" id="share-source"></select></label><label id="invite-label" hidden>Lub udostępnij istniejącemu kontu (jako członek)<input id="invite-name" name="invite" maxlength="64" placeholder="Nazwa użytkownika" disabled></label><p id="create-error" role="alert"></p><button class="go" type="submit">Utwórz serwer</button></form></dialog>
 <dialog id="help-dialog" class="modal"><div class="modal-head"><h2>Jak to działa?</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><h3>Codzienna gra</h3><p>Włącz agenta, wybierz hosta i uruchom serwer. Po grze kliknij Zatrzymaj serwer. Poczekaj na stan Wyłączony i zapis świata.</p><h3>Nowy świat</h3><ol><li>Dodaj serwer i skopiuj jego ID ze szczegółów.</li><li>Zatrzymaj agenta po zapisaniu wszystkich światów.</li><li>Przygotuj osobny folder CraftControl/Servers/ID z działającym server.jar, eula.txt i server.properties (level-name=world). Wersja i mody muszą być zgodne z planowanym światem.</li><li>Dopisz ID do listy w Agent/servers-v3.json, nie usuwając istniejących wpisów.</li><li>Włącz agenta ponownie. Wybierz hosta w panelu.</li></ol><p>Import ZIP i przywracanie są dostępne w szczegółach świata, kiedy jest offline.</p></dialog>
 <dialog id="manage-dialog" class="modal"><div class="modal-head"><h2 id="manage-title">Ustawienia serwera</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p id="manage-description" class="muted"></p><form id="manage-form"><label id="manage-name-label">Nowa nazwa<input name="name" maxlength="64" required></label><p id="manage-error" role="alert"></p><button id="manage-submit" class="go" type="submit">Zapisz</button></form></dialog>
+<dialog id="delete-dialog" class="modal"><div class="modal-head"><h2>Usuń trwale</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p>Serwer: <strong id="delete-server-name"></strong><br>ID: <code id="delete-server-id"></code></p><p><strong>Nieodwracalne:</strong> usunięcie z chmury obejmuje świat, wszystkie backupy i wpis serwera. Nie usuwa kont ani agentów. Najpierw zatrzymaj i wyłącz oba agenty.</p><form id="delete-form"><label>Wpisz dokładną nazwę<input name="confirmName" required maxlength="64"></label><label>Wpisz dokładne ID<input name="confirmId" required maxlength="64"></label><button class="stop" id="delete-submit" type="submit">Usuń trwale z chmury</button></form><p id="delete-result" role="status"></p><h3>Usuń pliki lokalne (po potwierdzeniu usunięcia z chmury)</h3><p>Po zainstalowaniu agentów 1.2 zamknij Minecrafta i wyłącz agentów. Na każdym komputerze skopiuj odpowiednią komendę. Narzędzie odłączy serwer, przeniesie jego dane do osobnego folderu i otworzy go. Sprawdź zawartość przed ręcznym usunięciem.</p><label>macOS<textarea id="delete-mac" readonly rows="3"></textarea></label><button data-act="copy-local-command" data-platform="mac">Kopiuj komendę Mac</button><label>Windows PowerShell<textarea id="delete-win" readonly rows="3"></textarea></label><button data-act="copy-local-command" data-platform="win">Kopiuj komendę Windows</button></dialog>
 <script src="js/config.js"></script>
-<script src="js/api.js?v=manage-v1"></script>
+<script src="js/api.js?v=delete-v12"></script>
 <script src="js/servers-demo.js?v=multi-v1"></script>
-<script src="js/app.js?v=sync-json-manage-v1"></script>
+<script src="js/app.js?v=delete-v12"></script>
 </body>
 </html>
