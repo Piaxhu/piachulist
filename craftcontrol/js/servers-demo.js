@@ -11,18 +11,18 @@ const Servers = (() => {
     return cache;
   }
 
-  async function start(id) {
+  async function start(id, agentId) {
     const server = cache.find(s => s.id === id);
 
     if (!server) throw new Error('Nie znaleziono serwera.');
     if (!['offline', 'error'].includes(server.status)) {
       throw new Error('Serwer nie jest wyłączony.');
     }
-    if (!server.agentId) {
-      throw new Error('Nie znaleziono dostępnego agenta.');
+    if (!(server.availableAgents || []).some(a => a.id === agentId)) {
+      throw new Error('Wybrany agent nie jest dostępny.');
     }
 
-    await Api.command(server.agentId, 'start');
+    await Api.command(agentId, 'start', id);
     await refresh();
   }
 
@@ -37,7 +37,7 @@ const Servers = (() => {
       throw new Error('Nie znaleziono agenta hostującego serwer.');
     }
 
-    await Api.command(server.agentId, 'stop');
+    await Api.command(server.agentId, 'stop', id);
     await refresh();
   }
 

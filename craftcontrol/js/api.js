@@ -66,10 +66,13 @@ const Api = (() => {
       return data.servers || [];
     },
 
-    command: async (agentId, command) => {
+    createServer: (name, minecraftVersion, shareFromServerId) => call('/api/servers', 'POST', {name, minecraftVersion, shareFromServerId}),
+
+    command: async (agentId, command, serverId) => {
       return call('/api/agent/commands', 'POST', {
         agentId,
-        command
+        command,
+        serverId
       });
     },
 

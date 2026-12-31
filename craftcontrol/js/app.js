@@ -24,7 +24,7 @@ function card(s, detail) {
   const mine = s.host?.id === user.id;
 
   const button = s.status === 'offline' || s.status === 'error'
-  ? `<button class="go" data-act="start" data-id="${esc(s.id)}" ${!s.agentId ? 'disabled' : ''}>Uruchom serwer</button>`
+  ? ((s.availableAgents || []).length ? s.availableAgents.map(a => `<button class="go" data-act="start" data-id="${esc(s.id)}" data-agent="${esc(a.id)}">Uruchom na ${esc(a.name)}</button>`).join(' ') : '<button class="go" disabled>Brak dostępnego agenta</button>')
   : `<button class="stop" data-act="stop" data-id="${esc(s.id)}" ${s.status === 'online' ? '' : 'disabled'}>Zatrzymaj serwer</button>`;
   
   return `<article class="tile">
@@ -36,6 +36,7 @@ function card(s, detail) {
       <dt>Wersja</dt><dd>${esc(s.version)}</dd>
       <dt>Host</dt><dd>${s.host ? esc(s.host.name) : 'nikt'}</dd>
       <dt>Ostatni zapis</dt><dd>${date(s.lastSave)}</dd>
+      ${detail ? `<dt>ID serwera</dt><dd>${esc(s.id)}</dd>` : ''}
     </dl>
     <div class="actions">
       ${button}
@@ -84,6 +85,7 @@ function render() {
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
       html = `<h1>Twoje serwery</h1>
+        <p><button data-act="create-server" class="go">Dodaj serwer</button></p>
         <div class="grid">${servers.map(s => card(s)).join('')}</div>`;
     }
   }
@@ -139,6 +141,28 @@ document.addEventListener('click', e => {
   const { act, id } = b.dataset;
 
   if (act === 'retry') return restore();
+  if (act === 'create-server') {
+    if (busy || !user) return;
+    const name = prompt('Nazwa nowego serwera (maks. 64 znaki):');
+    if (!name || !name.trim()) return;
+    const version = prompt('Wersja Minecraft Java Edition (musi odpowiadać lokalnemu serwer.jar):');
+    if (!version || !version.trim()) return;
+    const owned = Servers.list().filter(s => s.canRestore);
+    let source = null;
+    if (owned.length && confirm('Czy udostępnić nowy serwer współwłaścicielom jednego z istniejących serwerów?')) {
+      const choice = prompt('Wybierz numer serwera:\n' + owned.map((s,i) => `${i+1}. ${s.name}`).join('\n'));
+      if (choice === null) return;
+      const i = Number(choice)-1;
+      if (!Number.isSafeInteger(i) || i<0 || i>=owned.length) return showError('Nieprawidłowy wybór.');
+      source = owned[i].id;
+    }
+    if (name.trim().length>64 || version.trim().length>64) return showError('Nazwa i wersja: maksymalnie 64 znaki.');
+    return run('Tworzenie serwera…', async () => {
+      const result = await Api.createServer(name.trim(), version.trim(), source);
+      await Servers.refresh();
+      location.hash = '#/server/' + encodeURIComponent(result.server.id);
+    });
+  }
 
   if (act === 'logout') {
     return run('Wylogowywanie…', async () => {
@@ -201,7 +225,7 @@ document.addEventListener('click', e => {
   }
   if (act === 'start' || act === 'stop') {
     return run(act === 'start' ? 'Wysyłanie polecenia uruchomienia…' : 'Wysyłanie polecenia zatrzymania…', async () => {
-      await Servers[act](id);
+      await Servers[act](id, b.dataset.agent);
       await Servers.refresh();
     });
   }
