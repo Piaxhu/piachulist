@@ -4,7 +4,7 @@ const Api = (() => {
 
   const clear = () => sessionStorage.removeItem(KEY);
 
-  async function call(path, method = 'GET', body) {
+  async function call(path, method = 'GET', body, timeout = 10000) {
     const token = sessionStorage.getItem(KEY);
     const headers = {};
 
@@ -18,7 +18,7 @@ const Api = (() => {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch {
       throw new Error('Brak połączenia z API. Sprawdź sieć i spróbuj ponownie.');
@@ -72,6 +72,9 @@ const Api = (() => {
         command
       });
     },
+
+    restoreWorld: (serverId, version, expectedLatest, requestId) =>
+      call('/api/world/restore', 'POST', {serverId, version, expectedLatest, requestId}, 120000),
 
     async login(username, password) {
       clear();

@@ -74,7 +74,8 @@ function render() {
       html = s
         ? card(s, true) + `<section class="panel">
             <h2>Kopie zapasowe (maks. 3)</h2>
-            <ul>${(s.backups || []).map(b => `<li>${date(b.createdAt)}, ${b.sizeMB} MB</li>`).join('')}</ul>
+            <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
+            <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
           </section>`
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
@@ -146,6 +147,22 @@ document.addEventListener('click', e => {
     });
   }
 
+  if (act === 'restore-world') {
+    if (busy) return;
+    const s = Servers.list().find(x => x.id === id);
+    const version = Number(b.dataset.version);
+    if (!s || !s.canRestore || s.status !== 'offline' || !Number.isSafeInteger(s.latestWorldVersion) || !(s.backups || []).some(x => x.version === version) || version >= s.latestWorldVersion) return;
+    if (!confirm(`Przywrócić wersję #${version} serwera ${s.name}? Powstanie nowa kopia, a wersja #${s.latestWorldVersion} pozostanie w historii.`)) return;
+    return run('Przywracanie świata…', async () => {
+      try { await Api.restoreWorld(id, version, s.latestWorldVersion, crypto.randomUUID()); }
+      catch (e) {
+        await Servers.refresh().catch(() => {});
+        throw new Error(`${e.message} Sprawdź aktualną wersję przed ponowieniem.`);
+      }
+      try { await Servers.refresh(); }
+      catch { throw new Error('Przywrócenie zatwierdzone. Odśwież stronę, aby zobaczyć nową wersję.'); }
+    });
+  }
   if (act === 'start' || act === 'stop') {
     return run(act === 'start' ? 'Wysyłanie polecenia uruchomienia…' : 'Wysyłanie polecenia zatrzymania…', async () => {
       await Servers[act](id);
