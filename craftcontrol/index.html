@@ -5,20 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CraftControl</title>
 <link rel="icon" type="image/x-icon" href="craftcontrol.png">
-<link rel="stylesheet" href="css/style.css?v=final-preview">
+<link rel="stylesheet" href="css/style.css?v=theme-v1">
+<script src="js/theme.js?v=theme-v1"></script>
 </head>
 <body>
 <header id="bar"></header>
 <div id="content">
+  <div class="theme-strip"><details id="theme-picker"><summary>Motyw kolorystyczny</summary><div class="theme-options" role="group" aria-label="Kolor panelu">
+    <button type="button" data-theme-choice="green"><i></i>Zielony</button>
+    <button type="button" data-theme-choice="red"><i></i>Czerwony</button>
+    <button type="button" data-theme-choice="yellow"><i></i>Żółty</button>
+    <button type="button" data-theme-choice="blue"><i></i>Niebieski</button>
+    <button type="button" data-theme-choice="purple"><i></i>Fioletowy</button>
+  </div></details></div>
   <div id="demo" hidden>Logowanie jest prawdziwe. Serwery to na razie symulacja: nic nie jest uruchamiane.</div>
   <div id="error" role="alert" hidden></div>
   <main id="view"><p>Ładowanie…</p></main>
 </div>
 <dialog id="create-dialog" class="modal"><div class="modal-head"><h2>Nowy świat</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p class="muted">Utwórz wpis serwera, potem skonfiguruj go na komputerze hostującym.</p><form id="create-form"><label>Nazwa świata<input name="name" required maxlength="64" placeholder="np. Survival 2"></label><label>Wersja Minecraft Java Edition<input name="version" required maxlength="64" placeholder="np. 26.4 Fabric"></label><label>Kto ma dostęp?<select name="source" id="share-source"></select></label><p id="create-error" role="alert"></p><button class="go" type="submit">Utwórz serwer</button></form></dialog>
 <dialog id="help-dialog" class="modal"><div class="modal-head"><h2>Jak to działa?</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><h3>Codzienna gra</h3><p>Włącz agenta, wybierz hosta i uruchom serwer. Po grze kliknij Zatrzymaj serwer. Poczekaj na stan Wyłączony i zapis świata.</p><h3>Nowy świat</h3><ol><li>Dodaj serwer i skopiuj jego ID ze szczegółów.</li><li>Zatrzymaj agenta po zapisaniu wszystkich światów.</li><li>Przygotuj osobny folder CraftControl/Servers/ID z działającym server.jar, eula.txt i server.properties (level-name=world). Wersja i mody muszą być zgodne z planowanym światem.</li><li>Dopisz ID do listy w Agent/servers-v3.json, nie usuwając istniejących wpisów.</li><li>Włącz agenta ponownie. Wybierz hosta w panelu.</li></ol><p>Import ZIP i przywracanie są dostępne w szczegółach świata, kiedy jest offline.</p></dialog>
+<dialog id="manage-dialog" class="modal"><div class="modal-head"><h2 id="manage-title">Ustawienia serwera</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p id="manage-description" class="muted"></p><form id="manage-form"><label id="manage-name-label">Nowa nazwa<input name="name" maxlength="64" required></label><p id="manage-error" role="alert"></p><button id="manage-submit" class="go" type="submit">Zapisz</button></form></dialog>
 <script src="js/config.js"></script>
-<script src="js/api.js?v=multi-v1"></script>
+<script src="js/api.js?v=manage-v1"></script>
 <script src="js/servers-demo.js?v=multi-v1"></script>
-<script src="js/app.js?v=final-preview"></script>
+<script src="js/app.js?v=sync-json-manage-v1"></script>
 </body>
 </html>

@@ -1,19 +1,27 @@
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const date = v => v ? new Date(v).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : 'brak';
+const date = v => {
+  if (!v) return 'brak';
+  // SQLite CURRENT_TIMESTAMP is UTC, but has no zone suffix.
+  const utc = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(v) ? v.replace(' ', 'T') + 'Z' : v;
+  const parsed = new Date(utc);
+  return Number.isNaN(parsed.getTime()) ? 'brak' : parsed.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' });
+};
 
 const LABEL = {
   offline: 'Wyłączony',
   starting: 'Uruchamianie',
   online: 'Działa',
   stopping: 'Zapisywanie',
-  error: 'Błąd'
+  error: 'Błąd',
+  archived: 'Zarchiwizowany'
 };
 
 let user = null;
 let busy = '';
 let last = '';
+let manageTarget = null;
 
 function showError(msg = '') {
   $('#error').textContent = msg;
@@ -76,7 +84,9 @@ function render() {
       const id = decodeURIComponent(route.slice(7));
       const s = servers.find(x => x.id === id);
 
-      html = s
+      html = s?.status === 'archived'
+        ? `<a class="back" href="#/">‹ Wszystkie światy</a><section class="panel"><h2>${esc(s.name)}</h2><p>Serwer zarchiwizowany. Świat i jego kopie pozostają zachowane.</p>${s.canManage ? `<button data-act="unarchive" data-id="${esc(s.id)}" class="go">Przywróć serwer</button>` : ''}</section>`
+        : s
         ? `<a class="back" href="#/">‹ Wszystkie światy</a>` + card(s, true) + (s.latestWorldVersion === null ? `<section class="panel setup"><h2>Przygotuj komputer hostujący</h2><p>Skopiuj ID serwera, przygotuj osobny folder z właściwą wersją Minecraft i dopisz ID do lokalnej konfiguracji agenta. Nie kopiuj dotychczasowego świata.</p><code class="server-id">${esc(s.id)}</code><p><button data-act="help">Instrukcja konfiguracji</button></p></section>` : '') + `<section class="panel">
             <h2>Kopie zapasowe (maks. 3)</h2>
             <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
@@ -85,12 +95,15 @@ function render() {
             <h2>Import świata Minecraft</h2>
             <p>Wybierz ZIP z jednym światem Java Edition (level.dat w folderze świata lub w głównym katalogu archiwum). Maks. 32 MiB. Import utworzy nową wersję, nie usunie poprzednich kopii.</p>
             <button data-act="import-world" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Wybierz ZIP i importuj</button>
-          </section>` : '')
+          </section>` : '') + (s.canManage ? `<section class="panel"><h2>Ustawienia serwera</h2><p>Zmiana nazwy nie zmienia ID ani katalogu świata.</p><div class="actions"><button data-act="rename" data-id="${esc(s.id)}">Zmień nazwę</button>${s.id !== 'survival-main' ? `<button data-act="archive" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Usuń z listy (archiwizuj)</button>` : ''}</div></section>` : '')
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
+      const active = servers.filter(s => s.status !== 'archived');
+      const archived = servers.filter(s => s.status === 'archived');
       html = `<section class="hero"><div class="hero-content"><span class="eyebrow">CRAFTCONTROL / JAVA EDITION</span><h1>Twoje światy.<br>Twoje zasady.</h1><p>Uruchamiaj Minecraft na wybranym komputerze. Światy zapisują się w chmurze po zatrzymaniu.</p><button data-act="create-server" class="go">+ Dodaj serwer</button></div><div class="hero-land" aria-hidden="true"><span class="sun"></span><span class="hill h1"></span><span class="hill h2"></span><span class="block-tree"></span></div></section>
-        <div class="section-head"><div><span class="eyebrow">TWOJA BIBLIOTEKA</span><h2>Moje serwery</h2></div><span class="muted">${servers.length} świat(y) · ${servers.filter(s => s.status === 'online').length} online</span></div>
-        <div class="grid">${servers.map(s => card(s)).join('') || '<section class="panel">Nie masz jeszcze serwerów. Dodaj pierwszy świat.</section>'}</div>
+        <div class="section-head"><div><span class="eyebrow">TWOJA BIBLIOTEKA</span><h2>Moje serwery</h2></div><span class="muted">${active.length} świat(y) · ${active.filter(s => s.status === 'online').length} online</span></div>
+        <div class="grid">${active.map(s => card(s)).join('') || '<section class="panel">Nie masz jeszcze serwerów. Dodaj pierwszy świat.</section>'}</div>
+        ${archived.length ? `<details class="panel"><summary>Archiwum serwerów (${archived.length})</summary><ul>${archived.map(s=>`<li><a href="#/server/${encodeURIComponent(s.id)}">${esc(s.name)}</a></li>`).join('')}</ul></details>` : ''}
         <section class="panel tip"><h2>Gotowy do gry?</h2><p>Włącz agenta na wybranym komputerze, a następnie uruchom świat. Po grze zatrzymaj serwer i poczekaj na zapis, zanim wyłączysz agenta.</p><button data-act="help">Instrukcja konfiguracji</button></section>`;
     }
   }
@@ -127,6 +140,17 @@ const restore = () => run('Sprawdzanie sesji…', async () => {
 });
 
 document.addEventListener('submit', e => {
+  if (e.target.id === 'manage-form') {
+    e.preventDefault();
+    if (busy || !user || !manageTarget) return;
+    const target = manageTarget;
+    const s = Servers.list().find(x=>x.id===target.id);
+    if (!s || !s.canManage || s.name!==target.expectedName || (target.action==='archive' && s.status!=='offline') || (target.action==='unarchive' && s.status!=='archived')) { $('#manage-error').textContent='Stan serwera zmienił się. Zamknij okno i spróbuj ponownie.';return; }
+    const name=String(new FormData(e.target).get('name')||'').trim();
+    if (target.action==='rename' && (!name||name.length>64)){ $('#manage-error').textContent='Podaj od 1 do 64 znaków.';return; }
+    $('#manage-dialog').close();manageTarget=null;
+    return run('Zapisywanie ustawień…', async()=>{await Api.manageServer(s.id,target.action,target.expectedName,target.action==='rename'?name:undefined);await Servers.refresh();if(target.action==='archive')location.hash='#/';});
+  }
   if (e.target.id === 'create-form') {
     e.preventDefault();
     if (busy || !user) return;
@@ -160,12 +184,24 @@ document.addEventListener('click', e => {
   const { act, id } = b.dataset;
 
   if (act === 'retry') return restore();
+  if (['rename','archive','unarchive'].includes(act)) {
+    if (busy || !user) return;
+    const s=Servers.list().find(x=>x.id===id);
+    if (!s || !s.canManage || (act==='archive'&&(s.id==='survival-main'||s.status!=='offline')) || (act==='unarchive'&&s.status!=='archived')) return;
+    manageTarget={id:s.id,expectedName:s.name,action:act};
+    const nameField=$('#manage-form input[name="name"]');
+    nameField.value=act==='rename'?s.name:'';nameField.required=act==='rename';nameField.disabled=act!=='rename';$('#manage-name-label').hidden=act!=='rename';
+    $('#manage-title').textContent=act==='rename'?'Zmień nazwę':act==='archive'?'Usuń z listy':'Przywróć serwer';
+    $('#manage-description').textContent=act==='rename'?'Nazwa serwera zmieni się dla wszystkich współwłaścicieli.':act==='archive'?`Zarchiwizować ${s.name}? Serwer zniknie z aktywnej listy. Świat i kopie nie zostaną usunięte.`:`Przywrócić ${s.name} do aktywnej listy?`;
+    $('#manage-error').textContent='';$('#manage-submit').textContent=act==='rename'?'Zapisz nazwę':act==='archive'?'Archiwizuj':'Przywróć';$('#manage-submit').className=act==='archive'?'stop':'go';$('#manage-dialog').showModal();return;
+  }
   if (act === 'help') { $('#help-dialog').showModal(); return; }
   if (act === 'create-server') {
     if (busy || !user) return;
     const form = $('#create-form');
     form.reset();
-    $('#share-source').innerHTML = '<option value="">Tylko ja</option>' + Servers.list().filter(s => s.canRestore).map(s => `<option value="${esc(s.id)}">Współwłaściciele: ${esc(s.name)}</option>`).join('');
+    $('#create-error').textContent = '';
+    $('#share-source').innerHTML = '<option value="">Tylko ja</option>' + Servers.list().filter(s => s.canRestore && s.status !== 'archived').map(s => `<option value="${esc(s.id)}">${s.canManage ? 'Wszyscy członkowie' : 'Współwłaściciele'}: ${esc(s.name)}</option>`).join('');
     $('#create-dialog').showModal();
     return;
   }

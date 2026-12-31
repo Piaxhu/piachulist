@@ -68,6 +68,8 @@ const Api = (() => {
 
     createServer: (name, minecraftVersion, shareFromServerId) => call('/api/servers', 'POST', {name, minecraftVersion, shareFromServerId}),
 
+    manageServer: (serverId, action, expectedName, name) => call('/api/servers/manage', 'POST', {serverId, action, expectedName, name}),
+
     command: async (agentId, command, serverId) => {
       return call('/api/agent/commands', 'POST', {
         agentId,
