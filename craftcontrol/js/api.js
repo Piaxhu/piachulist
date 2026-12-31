@@ -4,11 +4,11 @@ const Api = (() => {
 
   const clear = () => sessionStorage.removeItem(KEY);
 
-  async function call(path, method = 'GET', body, timeout = 10000) {
+  async function call(path, method = 'GET', body, timeout = 10000, raw = false) {
     const token = sessionStorage.getItem(KEY);
     const headers = {};
 
-    if (body) headers['Content-Type'] = 'application/json';
+    if (body) headers['Content-Type'] = raw ? 'application/zip' : 'application/json';
     if (token) headers.Authorization = 'Bearer ' + token;
 
     let res;
@@ -17,7 +17,7 @@ const Api = (() => {
       res = await fetch(CONFIG.apiUrl + path, {
         method,
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: body ? (raw ? body : JSON.stringify(body)) : undefined,
         signal: AbortSignal.timeout(timeout),
       });
     } catch {
@@ -75,6 +75,11 @@ const Api = (() => {
 
     restoreWorld: (serverId, version, expectedLatest, requestId) =>
       call('/api/world/restore', 'POST', {serverId, version, expectedLatest, requestId}, 120000),
+
+    importWorld: (serverId, expectedLatest, requestId, file) => {
+      const query = new URLSearchParams({serverId, expectedLatest: expectedLatest === null ? 'none' : String(expectedLatest), requestId});
+      return call('/api/world/import?' + query, 'POST', file, 180000, true);
+    },
 
     async login(username, password) {
       clear();

@@ -76,7 +76,11 @@ function render() {
             <h2>Kopie zapasowe (maks. 3)</h2>
             <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
             <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
-          </section>`
+          </section>` + (s.canRestore ? `<section class="panel">
+            <h2>Import świata Minecraft</h2>
+            <p>Wybierz ZIP z jednym światem Java Edition (level.dat w folderze świata lub w głównym katalogu archiwum). Maks. 32 MiB. Import utworzy nową wersję, nie usunie poprzednich kopii.</p>
+            <button data-act="import-world" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Wybierz ZIP i importuj</button>
+          </section>` : '')
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
       html = `<h1>Twoje serwery</h1>
@@ -147,6 +151,38 @@ document.addEventListener('click', e => {
     });
   }
 
+  if (act === 'import-world') {
+    if (busy) return;
+    const before = Servers.list().find(x => x.id === id);
+    if (!before || !before.canRestore || before.status !== 'offline' || !(before.latestWorldVersion === null || Number.isSafeInteger(before.latestWorldVersion))) return;
+    // Outside #view: automatic refresh must not replace the input during file selection.
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = '.zip,application/zip';
+    picker.hidden = true;
+    document.body.append(picker);
+    picker.addEventListener('cancel', () => picker.remove(), {once: true});
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      picker.remove();
+      if (!file || busy || !user) return;
+      if (!/\.zip$/i.test(file.name) || file.size < 1 || file.size > 32 * 1024 * 1024) return showError('Wybierz niepusty plik ZIP do 32 MiB.');
+      const s = Servers.list().find(x => x.id === id);
+      if (!s || !s.canRestore || s.status !== 'offline' || s.latestWorldVersion !== before.latestWorldVersion) return showError('Stan serwera zmienił się. Wybierz plik ponownie.');
+      if (!confirm(`Zaimportować ${file.name} do serwera ${s.name}? Powstanie nowa wersja świata. Dotychczasowe kopie pozostaną zachowane.`)) return;
+      return run('Importowanie i sprawdzanie archiwum ZIP…', async () => {
+        try { await Api.importWorld(id, s.latestWorldVersion, crypto.randomUUID(), file); }
+        catch (e) {
+          await Servers.refresh().catch(() => {});
+          throw new Error(`${e.message} Sprawdź aktualną wersję przed ponowieniem.`);
+        }
+        try { await Servers.refresh(); }
+        catch { throw new Error('Import zatwierdzony. Odśwież stronę, aby zobaczyć nową wersję.'); }
+      });
+    }, {once: true});
+    try { picker.click(); } catch { picker.remove(); showError('Nie udało się otworzyć wyboru pliku.'); }
+    return;
+  }
   if (act === 'restore-world') {
     if (busy) return;
     const s = Servers.list().find(x => x.id === id);
