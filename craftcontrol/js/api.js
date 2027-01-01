@@ -9,7 +9,7 @@ const Api = (() => {
     const token = sessionStorage.getItem(KEY);
     const headers = {};
 
-    if (body) headers['Content-Type'] = raw ? 'application/zip' : 'application/json';
+    if (body) headers['Content-Type'] = raw ? (typeof raw === 'string' ? raw : 'application/zip') : 'application/json';
     if (token) headers.Authorization = 'Bearer ' + token;
 
     let res;
@@ -86,6 +86,10 @@ const Api = (() => {
     restoreWorld: (serverId, version, expectedLatest, requestId) =>
       call('/api/world/restore', 'POST', {serverId, version, expectedLatest, requestId}, 120000),
 
+    largeStatus: serverId => call('/api/world/large-import/status?' + new URLSearchParams({serverId})),
+    largeStart: body => call('/api/world/large-import/start','POST',body,120000),
+    largePart: (importId,partNumber,sha256,blob) => call('/api/world/large-import/part?'+new URLSearchParams({importId,partNumber,sha256}),'POST',blob,300000,'application/octet-stream'),
+    largeStep: (action,importId,partNumber) => call('/api/world/large-import/'+action+'?'+new URLSearchParams({importId,...(partNumber===undefined?{}:{partNumber})}),'POST',{},120000),
     importWorld: (serverId, expectedLatest, requestId, file) => {
       const query = new URLSearchParams({serverId, expectedLatest: expectedLatest === null ? 'none' : String(expectedLatest), requestId});
       return call('/api/world/import?' + query, 'POST', file, 180000, true);

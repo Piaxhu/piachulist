@@ -27,8 +27,9 @@
 <dialog id="manage-dialog" class="modal"><div class="modal-head"><h2 id="manage-title">Ustawienia serwera</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p id="manage-description" class="muted"></p><form id="manage-form"><label id="manage-name-label">Nowa nazwa<input name="name" maxlength="64" required></label><p id="manage-error" role="alert"></p><button id="manage-submit" class="go" type="submit">Zapisz</button></form></dialog>
 <dialog id="delete-dialog" class="modal"><div class="modal-head"><h2>Usuń trwale</h2><form method="dialog"><button aria-label="Zamknij">×</button></form></div><p>Serwer: <strong id="delete-server-name"></strong><br>ID: <code id="delete-server-id"></code></p><p><strong>Nieodwracalne:</strong> usunięcie z chmury obejmuje świat, wszystkie backupy i wpis serwera. Nie usuwa kont ani agentów. Najpierw zatrzymaj i wyłącz oba agenty.</p><form id="delete-form"><label>Wpisz dokładną nazwę<input name="confirmName" required maxlength="64"></label><label>Wpisz dokładne ID<input name="confirmId" required maxlength="64"></label><button class="stop" id="delete-submit" type="submit">Usuń trwale z chmury</button></form><p id="delete-result" role="status"></p><h3>Usuń pliki lokalne (po potwierdzeniu usunięcia z chmury)</h3><p>Po zainstalowaniu agentów 1.2 zamknij Minecrafta i wyłącz agentów. Na każdym komputerze skopiuj odpowiednią komendę. Narzędzie odłączy serwer, przeniesie jego dane do osobnego folderu i otworzy go. Sprawdź zawartość przed ręcznym usunięciem.</p><label>macOS<textarea id="delete-mac" readonly rows="3"></textarea></label><button data-act="copy-local-command" data-platform="mac">Kopiuj komendę Mac</button><label>Windows PowerShell<textarea id="delete-win" readonly rows="3"></textarea></label><button data-act="copy-local-command" data-platform="win">Kopiuj komendę Windows</button></dialog>
 <script src="js/config.js"></script>
-<script src="js/api.js?v=delete-v12"></script>
+<script src="js/api.js?v=large-v13"></script>
 <script src="js/servers-demo.js?v=multi-v1"></script>
-<script src="js/app.js?v=delete-v12"></script>
+<script src="js/large-worlds.js?v=large-v13"></script>
+<script src="js/app.js?v=large-v13"></script>
 </body>
 </html>

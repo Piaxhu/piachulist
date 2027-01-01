@@ -91,13 +91,13 @@ function render() {
         : s
         ? `<a class="back" href="#/">‹ Wszystkie światy</a>` + card(s, true) + (s.latestWorldVersion === null ? `<section class="panel setup"><h2>Przygotuj komputer hostujący</h2><p>Skopiuj ID serwera, przygotuj osobny folder z właściwą wersją Minecraft i dopisz ID do lokalnej konfiguracji agenta. Nie kopiuj dotychczasowego świata.</p><code class="server-id">${esc(s.id)}</code><p><button data-act="help">Instrukcja konfiguracji</button></p></section>` : '') + `<section class="panel">
             <h2>Kopie zapasowe (3 ostatnie)</h2>${Number.isFinite(s.totalBackupBytes) ? `<p>Wszystkie zatwierdzone kopie: ${esc(s.totalBackupCount)} · ${esc((s.totalBackupBytes/1000000).toFixed(2))} MB</p>` : ''}
-            <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. Limit archiwum: 32 MiB.</p>
-            <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
+            <p>Przywrócenie tworzy nową wersję. Dotychczasowy zapis pozostaje w historii. ${Api.features().restoreReference ? "Przywrócenie nie tworzy drugiego pliku w magazynie." : "Limit archiwum: 32 MiB."}</p>
+            <ul>${(s.backups || []).map(b => `<li>${Number.isSafeInteger(b.version) ? `#${esc(b.version)} — ` : ''}${date(b.createdAt)}, ${esc(b.sizeMB)} MB ${b.version === s.latestWorldVersion && Number.isSafeInteger(b.version) ? '<strong>(aktualna)</strong>' : s.canRestore && Number.isSafeInteger(b.version) && Number.isSafeInteger(s.latestWorldVersion) && b.version < s.latestWorldVersion ? `<button data-act="restore-world" data-id="${esc(s.id)}" data-version="${esc(b.version)}" ${s.status === 'offline' && !s.editLocked ? '' : 'disabled'}>Przywróć</button>` : ''}</li>`).join('')}</ul>
           </section>` + (s.canRestore ? `<section class="panel">
             <h2>Import świata Minecraft</h2>
-            <p>Wybierz ZIP z jednym światem Java Edition (level.dat w folderze świata lub w głównym katalogu archiwum). Maks. 32 MiB. Import utworzy nową wersję, nie usunie poprzednich kopii.</p>
-            <button data-act="import-world" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Wybierz ZIP i importuj</button>
-          </section>` : '') + (s.canManage ? `<section class="panel"><h2>Ustawienia serwera</h2><p>Zmiana nazwy nie zmienia ID ani katalogu świata.</p><div class="actions"><button data-act="rename" data-id="${esc(s.id)}">Zmień nazwę</button>${(s.id !== 'survival-main' || s.canArchiveLegacy) ? `<button data-act="archive" data-id="${esc(s.id)}" ${s.status === 'offline' ? '' : 'disabled'}>Usuń z listy (archiwizuj)</button>` : ''}</div></section>` : '')
+            <p>Wybierz ZIP z jednym światem Java Edition (level.dat w folderze świata lub w głównym katalogu archiwum). ${Api.features().largeImport ? "Maks. 2 GiB (8 GiB po rozpakowaniu). W razie przerwania wybierz ponownie ten sam ZIP." : "Maks. 32 MiB."} Import utworzy nową wersję, nie usunie poprzednich kopii.</p>
+            <button data-act="import-world" data-id="${esc(s.id)}" ${s.status === 'offline' && (!s.editLocked || s.importState) ? '' : 'disabled'}>${s.importState ? 'Wznów import — wybierz ten sam ZIP' : 'Wybierz ZIP i importuj'}</button>${s.importState ? `<p>Import oczekuje: ${esc(s.importState)}. Uruchomienie świata jest zablokowane.</p><button class="stop" data-act="cancel-import" data-id="${esc(s.id)}">Anuluj niedokończony import</button>`:''}
+          </section>` : '') + (s.canManage ? `<section class="panel"><h2>Ustawienia serwera</h2><p>Zmiana nazwy nie zmienia ID ani katalogu świata.</p><div class="actions"><button data-act="rename" data-id="${esc(s.id)}">Zmień nazwę</button>${(s.id !== 'survival-main' || s.canArchiveLegacy) ? `<button data-act="archive" data-id="${esc(s.id)}" ${s.status === 'offline' && !s.editLocked ? '' : 'disabled'}>Usuń z listy (archiwizuj)</button>` : ''}</div></section>` : '')
         : '<p>Nie ma takiego serwera. <a href="#/">Wróć do listy</a></p>';
     } else {
       const active = servers.filter(s => !['archived','deleting'].includes(s.status));
@@ -251,6 +251,10 @@ document.addEventListener('click', e => {
     });
   }
 
+  if (act === 'cancel-import') {
+    if(busy||!user||!confirm('Anulować wyłącznie niedokończony import? Zatwierdzone kopie pozostaną.'))return;
+    return run('Anulowanie importu…',async()=>{const p=await Api.largeStatus(id);if(p.importId)await Api.largeStep('cancel',p.importId);await Servers.refresh();});
+  }
   if (act === 'import-world') {
     if (busy) return;
     const before = Servers.list().find(x => x.id === id);
@@ -266,12 +270,40 @@ document.addEventListener('click', e => {
       const file = picker.files?.[0];
       picker.remove();
       if (!file || busy || !user) return;
-      if (!/\.zip$/i.test(file.name) || file.size < 1 || file.size > 32 * 1024 * 1024) return showError('Wybierz niepusty plik ZIP do 32 MiB.');
+      const max=Api.features().largeImport?LargeWorlds.MAX:32*1024*1024;
+      if (!/\.zip$/i.test(file.name) || file.size < 1 || file.size > max) return showError('Wybierz niepusty plik ZIP do '+(Api.features().largeImport?'2 GiB.':'32 MiB.'));
       const s = Servers.list().find(x => x.id === id);
       if (!s || !s.canRestore || s.status !== 'offline' || s.latestWorldVersion !== before.latestWorldVersion) return showError('Stan serwera zmienił się. Wybierz plik ponownie.');
       if (!confirm(`Zaimportować ${file.name} do serwera ${s.name}? Powstanie nowa wersja świata. Dotychczasowe kopie pozostaną zachowane.`)) return;
       return run('Importowanie i sprawdzanie archiwum ZIP…', async () => {
-        try { await Api.importWorld(id, s.latestWorldVersion, crypto.randomUUID(), file); }
+        try {
+          if(Api.features().largeImport){
+            const progress=(label,n,total)=>{busy=`${label}: ${Math.floor(100*n/total)}%`;render();};
+            const prepared=await LargeWorlds.prepare(file,progress);
+            let transfer=await Api.largeStart({serverId:id,expectedLatest:s.latestWorldVersion,requestId:crypto.randomUUID(),fileSize:prepared.zip.size,checksum:prepared.checksum});
+            if(!transfer.importId||transfer.fileSize!==prepared.zip.size||transfer.checksum!==prepared.checksum||transfer.partSize!==LargeWorlds.PART||transfer.totalParts!==prepared.parts.length)throw Error('Niezgodne dane wznowienia.');
+            const tid=transfer.importId;
+            if(transfer.status==='uploading'){
+              const sent=new Map(transfer.parts.map(p=>[p.number,p]));
+              for(let i=0;i<prepared.parts.length;i++){
+                const prior=sent.get(i+1);if(prior&&prior.checksum!==prepared.parts[i])throw Error('Niezgodna część wznowienia.');
+                if(!prior)await Api.largePart(tid,i+1,prepared.parts[i],prepared.zip.slice(i*LargeWorlds.PART,(i+1)*LargeWorlds.PART));
+                progress('Wysyłanie do R2',i+1,prepared.parts.length);
+              }
+            }
+            if(['uploading','completing'].includes(transfer.status))transfer=await Api.largeStep('complete',tid);
+            if(transfer.status==='verifying'){
+              const verified=new Map(transfer.parts.map(p=>[p.number,p]));
+              for(let i=0;i<prepared.parts.length;i++){
+                const p=verified.get(i+1);if(!p||p.checksum!==prepared.parts[i])throw Error('Niezgodna część weryfikacji.');
+                if(!p.verified)await Api.largeStep('verify',tid,i+1);
+                progress('Weryfikacja w R2',i+1,prepared.parts.length);
+              }
+              transfer=await Api.largeStep('commit',tid);
+            }
+            if(transfer.status!=='committed')throw Error('Import nie jest zatwierdzony. Wybierz ponownie ten sam ZIP lub anuluj.');
+          } else await Api.importWorld(id,s.latestWorldVersion,crypto.randomUUID(),file);
+        }
         catch (e) {
           await Servers.refresh().catch(() => {});
           throw new Error(`${e.message} Sprawdź aktualną wersję przed ponowieniem.`);
